@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="theme-color" content="#1a5276"/>
+<title>LeadProbe Inspection</title>
+<link rel="manifest" href="manifest.json"/>
+<style>
+/* ── Reset & base ───────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --brand:#1a5276;--brand-lt:#2980b9;--brand-dk:#154360;
+  --green:#27ae60;--red:#e74c3c;--amber:#f39c12;--grey:#7f8c8d;
+  --bg:#f4f6f8;--card:#fff;--text:#2c3e50;--border:#dce1e7;
+  --radius:12px;--shadow:0 2px 12px rgba(0,0,0,.10);
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+/* ── Screen system ──────────────────────────────────────────── */
+.screen{display:none;flex-direction:column;min-height:100dvh;
+  padding-top:calc(var(--safe-top) + 56px);
+  padding-bottom:calc(var(--safe-bot) + 80px)}
+.screen.active{display:flex}
+/* ── Top bar ────────────────────────────────────────────────── */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:100;
+  height:calc(var(--safe-top) + 56px);padding-top:var(--safe-top);
+  background:var(--brand);color:#fff;
+  display:flex;align-items:center;padding-left:16px;padding-right:16px;
+  box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.topbar h1{font-size:18px;font-weight:700;flex:1}
+.topbar .back-btn,.topbar .switch-btn{
+  background:rgba(255,255,255,.15);border:none;color:#fff;
+  padding:6px 12px;border-radius:8px;font-size:14px;cursor:pointer}
+/* ── Cards ──────────────────────────────────────────────────── */
+.card{background:var(--card);border-radius:var(--radius);
+  box-shadow:var(--shadow);margin:12px 16px;padding:16px}
+.section-title{font-size:13px;font-weight:700;color:var(--grey);
+  text-transform:uppercase;letter-spacing:.05em;margin:20px 16px 8px}
+/* ── Buttons ────────────────────────────────────────────────── */
+.btn{display:block;width:calc(100% - 32px);margin:10px 16px;
+  padding:16px;border-radius:var(--radius);border:none;
+  font-size:17px;font-weight:600;cursor:pointer;text-align:center;
+  transition:opacity .15s,transform .1s}
+.btn:active{opacity:.8;transform:scale(.98)}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-outline{background:transparent;color:var(--brand);
+  border:2px solid var(--brand)}
+.btn-sm{width:auto;display:inline-block;margin:4px;
+  padding:10px 18px;font-size:15px}
+/* ── Inspector selector ─────────────────────────────────────── */
+.inspector-card{background:var(--card);border-radius:var(--radius);
+  box-shadow:var(--shadow);margin:12px 16px;padding:24px;
+  cursor:pointer;border:3px solid transparent;transition:border-color .2s}
+.inspector-card:active{border-color:var(--brand)}
+.inspector-card h2{font-size:20px;font-weight:700}
+.inspector-card p{color:var(--grey);font-size:14px;margin-top:4px}
+.inspector-card.selected{border-color:var(--brand)}
+/* ── Progress bar ───────────────────────────────────────────── */
+.progress-wrap{padding:12px 16px 4px}
+.progress-track{background:var(--border);border-radius:99px;height:6px;overflow:hidden}
+.progress-fill{background:var(--brand);height:100%;border-radius:99px;
+  transition:width .3s}
+.progress-label{font-size:12px;color:var(--grey);margin-top:4px}
+/* ── Checklist item ─────────────────────────────────────────── */
+.checklist-item{background:var(--card);border-radius:var(--radius);
+  box-shadow:var(--shadow);margin:8px 16px;overflow:hidden}
+.item-header{padding:14px 16px;display:flex;align-items:center;gap:12px}
+.item-key{min-width:28px;height:28px;border-radius:50%;
+  background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700}
+.item-label{flex:1;font-size:15px;font-weight:600}
+.expand-btn{background:none;border:none;color:var(--grey);
+  font-size:18px;cursor:pointer;padding:4px}
+.item-body{padding:0 16px 14px;display:none}
+.item-body.open{display:block}
+.item-guidance{font-size:13px;color:#5d6d7e;
+  background:#f0f4f8;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+/* ── Result buttons ─────────────────────────────────────────── */
+.result-btns{display:flex;gap:8px;margin-bottom:10px}
+.result-btn{flex:1;padding:13px 8px;border-radius:10px;border:2px solid var(--border);
+  font-size:15px;font-weight:700;cursor:pointer;background:var(--card);
+  color:var(--text);transition:all .15s;text-align:center}
+.result-btn:active{transform:scale(.96)}
+.result-btn.pass.sel{background:var(--green);border-color:var(--green);color:#fff}
+.result-btn.fail.sel{background:var(--red);border-color:var(--red);color:#fff}
+.result-btn.na.sel{background:var(--grey);border-color:var(--grey);color:#fff}
+.result-btn.refer.sel{background:var(--amber);border-color:var(--amber);color:#fff}
+.result-btn.yes.sel{background:var(--green);border-color:var(--green);color:#fff}
+.result-btn.no.sel{background:var(--red);border-color:var(--red);color:#fff}
+/* ── Notes & camera ─────────────────────────────────────────── */
+.notes-input{width:100%;border:1.5px solid var(--border);border-radius:8px;
+  padding:9px 12px;font-size:14px;resize:none;font-family:inherit;
+  min-height:60px;margin-bottom:8px}
+.notes-input:focus{outline:none;border-color:var(--brand)}
+.photo-area{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.photo-btn{display:flex;align-items:center;gap:6px;padding:8px 14px;
+  border-radius:8px;border:1.5px solid var(--border);background:var(--card);
+  font-size:13px;cursor:pointer;color:var(--brand)}
+.photo-thumb{width:52px;height:52px;border-radius:6px;object-fit:cover;
+  border:1.5px solid var(--border)}
+/* ── Summary items ──────────────────────────────────────────── */
+.summary-row{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;border-bottom:1px solid var(--border)}
+.summary-row:last-child{border-bottom:none}
+.summary-key{font-weight:700;font-size:15px;color:var(--brand)}
+.badge{padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700}
+.badge-pass{background:#d5f5e3;color:#1e8449}
+.badge-fail{background:#fadbd8;color:#922b21}
+.badge-na{background:#eaecee;color:#555}
+.badge-refer{background:#fef9e7;color:#9a7d0a}
+.badge-yes{background:#d5f5e3;color:#1e8449}
+.badge-no{background:#fadbd8;color:#922b21}
+/* ── Stat boxes ─────────────────────────────────────────────── */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  padding:0 16px;margin-bottom:4px}
+.stat-box{background:var(--card);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:16px;text-align:center}
+.stat-num{font-size:32px;font-weight:800}
+.stat-lbl{font-size:12px;color:var(--grey);font-weight:600;text-transform:uppercase}
+.stat-pass .stat-num{color:var(--green)}
+.stat-fail .stat-num{color:var(--red)}
+.stat-refer .stat-num{color:var(--amber)}
+.stat-na .stat-num{color:var(--grey)}
+/* ── Form fields ─────────────────────────────────────────────── */
+.field-group{margin-bottom:14px}
+.field-label{font-size:13px;font-weight:700;color:var(--grey);
+  text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;display:block}
+.field-input{width:100%;border:1.5px solid var(--border);border-radius:8px;
+  padding:11px 12px;font-size:15px;font-family:inherit;background:#fff}
+.field-input:focus{outline:none;border-color:var(--brand)}
+select.field-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237f8c8d' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+/* ── Auth screen ─────────────────────────────────────────────── */
+#screen-auth{justify-content:center;align-items:center;
+  padding:0 24px;text-align:center}
+#screen-auth .logo{font-size:56px;margin-bottom:16px}
+#screen-auth h2{font-size:24px;font-weight:800;color:var(--brand);margin-bottom:8px}
+#screen-auth p{color:var(--grey);margin-bottom:28px}
+/* ── Job list ────────────────────────────────────────────────── */
+.job-card{background:var(--card);border-radius:var(--radius);
+  box-shadow:var(--shadow);margin:8px 16px;padding:16px;
+  cursor:pointer;border-left:4px solid var(--brand);
+  transition:opacity .15s}
+.job-card:active{opacity:.7}
+.job-card h3{font-size:16px;font-weight:700;margin-bottom:4px}
+.job-card .job-meta{font-size:13px;color:var(--grey)}
+.job-type-badge{display:inline-block;padding:2px 8px;border-radius:4px;
+  font-size:12px;font-weight:700;background:var(--brand);color:#fff;margin-right:6px}
+.job-type-badge.county{background:#7d3c98}
+/* ── Confirmation ────────────────────────────────────────────── */
+#screen-confirm{justify-content:center;align-items:center;text-align:center;padding:40px 24px}
+#screen-confirm .big-icon{font-size:72px;margin-bottom:16px}
+#screen-confirm h2{font-size:26px;font-weight:800;margin-bottom:8px}
+#screen-confirm p{color:var(--grey);margin-bottom:24px}
+/* ── Ref description panel ───────────────────────────────────── */
+.desc-panel{background:#f0f4f8;border-radius:8px;padding:10px 12px;
+  font-size:12px;color:#5d6d7e;white-space:pre-wrap;word-break:break-word;
+  max-height:120px;overflow-y:auto;margin-top:8px}
+/* ── Bottom action area ──────────────────────────────────────── */
+.bottom-action{position:fixed;bottom:0;left:0;right:0;z-index:90;
+  background:var(--bg);padding:12px 0 calc(var(--safe-bot) + 12px);
+  box-shadow:0 -2px 12px rgba(0,0,0,.08)}
+/* ── Spinner ─────────────────────────────────────────────────── */
+.spinner{display:inline-block;width:22px;height:22px;
+  border:3px solid rgba(255,255,255,.3);border-top-color:#fff;
+  border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ── Toast ───────────────────────────────────────────────────── */
+#toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);
+  background:#2c3e50;color:#fff;padding:10px 20px;border-radius:99px;
+  font-size:14px;font-weight:600;z-index:999;
+  opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+/* ── Contact suggestions dropdown ───────────────────────────── */
+.contact-suggestions{position:absolute;top:100%;left:0;right:0;
+  background:var(--card);border:1.5px solid var(--border);border-radius:8px;
+  box-shadow:var(--shadow);z-index:200;max-height:220px;overflow-y:auto;display:none}
+.contact-suggestions.open{display:block}
+.contact-suggestion-item{padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer}
+.contact-suggestion-item:last-child{border-bottom:none}
+.contact-suggestion-item:active{background:var(--bg)}
+.contact-suggestion-name{font-size:15px;font-weight:600}
+.contact-suggestion-meta{font-size:12px;color:var(--grey);margin-top:2px}
+/* ── Reinspection banner ─────────────────────────────────────── */
+.reinsp-banner{background:#fef9e7;border:1.5px solid var(--amber);
+  border-radius:var(--radius);margin:8px 16px;padding:12px 16px;
+  font-size:14px;font-weight:600;color:#9a7d0a;display:none}
+.reinsp-banner.visible{display:block}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Inspector Select
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-inspector" class="screen active" style="padding-top:calc(var(--safe-top)+20px);padding-bottom:20px;justify-content:center">
+  <div style="text-align:center;padding:32px 24px 24px">
+    <div style="font-size:52px;margin-bottom:12px">🔍</div>
+    <h1 style="font-size:28px;font-weight:800;color:var(--brand)">LeadProbe</h1>
+    <p style="color:var(--grey);margin-top:6px">Select your inspector profile</p>
+  </div>
+  <div class="inspector-card" id="inspector-bill" onclick="selectInspector('Bill True')">
+    <h2>Bill True</h2>
+    <p>License #33442 · LeadProbe</p>
+  </div>
+  <div class="inspector-card" id="inspector-dave" onclick="selectInspector('Dave Basham')">
+    <h2>Dave Basham</h2>
+    <p>License #33857 · LeadProbe</p>
+  </div>
+  <button class="btn btn-outline" style="margin-top:16px;font-size:15px" onclick="openSendSchedules()">
+    Send Schedules
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Send Schedules (owner/admin view)
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-schedules" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack('screen-inspector')">← Back</button>
+    <h1 style="text-align:center">Send Schedules</h1>
+    <button class="switch-btn" style="font-size:12px" onclick="openSendSchedules()">Refresh</button>
+  </div>
+
+  <!-- Status banner -->
+  <div class="card" style="margin:12px 16px 0;padding:14px 16px">
+    <p id="sched-status-text" style="font-size:15px;font-weight:600;color:var(--grey)">Loading...</p>
+  </div>
+
+  <!-- Preview list -->
+  <p class="section-title">Preview</p>
+  <div id="sched-preview-list" style="padding-bottom:4px"></div>
+
+  <!-- Send button -->
+  <button id="btn-send-all" class="btn btn-green" style="margin-top:4px" onclick="sendAllSchedules()">
+    Send All Schedules
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Google Auth
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-auth" class="screen" style="min-height:100dvh">
+  <div class="logo">📅</div>
+  <h2>Connect Google Calendar</h2>
+  <p>Authorize access so LeadProbe can pull today's inspections automatically.</p>
+  <button class="btn btn-primary" style="width:auto;padding:16px 32px" onclick="startOAuth()">
+    Connect Google Calendar
+  </button>
+  <button class="btn btn-outline" style="width:auto;padding:12px 24px;margin-top:8px;font-size:15px" onclick="skipAuth()">
+    Skip – Enter manually
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Home (Today's Jobs)
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-home" class="screen">
+  <div class="topbar">
+    <h1>Today's Inspections</h1>
+    <button class="switch-btn" onclick="switchInspector()" style="font-size:12px">Switch</button>
+  </div>
+  <div id="home-inspector-name" class="card" style="padding:12px 16px;background:var(--brand);color:#fff;margin:12px 16px">
+    <span style="font-size:14px;opacity:.8">Inspector</span>
+    <div id="home-insp-label" style="font-size:18px;font-weight:700"></div>
+  </div>
+  <div id="home-calendar-status" style="display:none" class="card">
+    <p style="font-size:13px;color:var(--grey)" id="home-cal-msg"></p>
+  </div>
+  <p class="section-title">Scheduled Jobs</p>
+  <div id="job-list"></div>
+  <button class="btn btn-outline" onclick="openManualJob()" style="margin-top:8px">+ Add Manual Job</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Job Setup
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-setup" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack('screen-home')">← Back</button>
+    <h1 style="text-align:center">Job Setup</h1>
+    <div style="width:60px"></div>
+  </div>
+  <div id="reinsp-banner" class="reinsp-banner">
+    ⚠️ Reinspection detected — previous results loaded
+  </div>
+  <div class="card">
+    <div class="field-group">
+      <label class="field-label">Address</label>
+      <input id="setup-address" class="field-input" type="text" placeholder="123 Main St"/>
+    </div>
+    <div style="display:flex;gap:10px">
+      <div class="field-group" style="flex:1">
+        <label class="field-label">Unit #</label>
+        <input id="setup-unit" class="field-input" type="text" placeholder="—"/>
+      </div>
+      <div class="field-group" style="flex:1">
+        <label class="field-label">Zip</label>
+        <input id="setup-zip" class="field-input" type="text" placeholder="21201"/>
+      </div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Jurisdiction</label>
+      <select id="setup-jurisdiction" class="field-input" onchange="updateJurisdiction()">
+        <option value="city">Baltimore City (DHCD)</option>
+        <option value="county">Baltimore County (PAI)</option>
+      </select>
+    </div>
+    <div id="setup-hometype-wrap" class="field-group">
+      <label class="field-label">Home Type</label>
+      <select id="setup-hometype" class="field-input">
+        <option>1-2 Family Detached</option>
+        <option>1-2 Family Rowhome</option>
+        <option>1-2 Family Semi Detached</option>
+        <option>Multi-Unit Rowhome</option>
+        <option>Multi-Unit High Rise</option>
+        <option>Multi-Unit Garden Style Apts</option>
+        <option>Condo</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:10px">
+      <div class="field-group" style="flex:1">
+        <label class="field-label">Bedrooms</label>
+        <input id="setup-bedrooms" class="field-input" type="number" placeholder="3"/>
+      </div>
+      <div class="field-group" style="flex:1">
+        <label class="field-label">Units in Bldg</label>
+        <input id="setup-units-bldg" class="field-input" type="number" placeholder="1"/>
+      </div>
+    </div>
+  </div>
+  <p class="section-title">Requestor Info</p>
+  <div class="card">
+    <div class="field-group" style="position:relative">
+      <label class="field-label">Name</label>
+      <input id="setup-client-name" class="field-input" type="text" autocomplete="off"
+             oninput="onContactNameInput(this.value)"/>
+      <div id="contact-suggestions" class="contact-suggestions"></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Phone</label>
+      <input id="setup-client-phone" class="field-input" type="tel"/>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Email</label>
+      <input id="setup-client-email" class="field-input" type="email"/>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Address</label>
+      <input id="setup-requestor-address" class="field-input" type="text"/>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Role</label>
+      <select id="setup-role" class="field-input">
+        <option>Manager</option>
+        <option>Owner</option>
+        <option>Resident Agent</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+      <button class="btn btn-outline btn-sm" id="save-contact-btn" onclick="saveContact()">Save to Contacts</button>
+      <span id="save-contact-status" style="font-size:13px;color:var(--grey)"></span>
+    </div>
+  </div>
+  <p class="section-title" id="setup-desc-title" style="display:none">Calendar Description</p>
+  <div class="card" id="setup-desc-panel" style="display:none">
+    <div id="setup-desc-text" class="desc-panel"></div>
+  </div>
+  <div class="bottom-action">
+    <button class="btn btn-primary" onclick="startChecklist()">Begin Inspection →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Checklist
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-checklist" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack('screen-setup')">← Back</button>
+    <h1 id="checklist-title" style="text-align:center;font-size:16px">Checklist</h1>
+    <div style="width:60px"></div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+    <div class="progress-label" id="prog-label">0 of 0 answered</div>
+  </div>
+  <div id="checklist-items"></div>
+  <div style="height:90px"></div>
+  <div class="bottom-action">
+    <button class="btn btn-primary" onclick="goToSummary()">Review & Submit →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Summary
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-summary" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack('screen-checklist')">← Back</button>
+    <h1 style="text-align:center">Summary</h1>
+    <div style="width:60px"></div>
+  </div>
+  <div class="stats" id="summary-stats" style="margin-top:16px"></div>
+  <p class="section-title">Item Results</p>
+  <div class="card" id="summary-rows" style="padding:0"></div>
+  <div class="field-group" style="margin:12px 16px" id="ref311-wrap" style="display:none">
+    <label class="field-label">311 Report # (if any referrals)</label>
+    <input id="ref311-input" class="field-input" type="text" placeholder="Optional"/>
+  </div>
+  <div class="bottom-action">
+    <button class="btn btn-green" onclick="goCertification()">Certify & Submit →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Certification
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-cert" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack('screen-summary')">← Back</button>
+    <h1 style="text-align:center">Certification</h1>
+    <div style="width:60px"></div>
+  </div>
+  <div class="card" style="margin-top:24px;text-align:center;padding:28px 20px">
+    <p style="font-size:16px;font-weight:600;margin-bottom:24px">
+      Does this unit satisfy all requirements for satisfactory compliance?
+    </p>
+    <div style="display:flex;gap:16px;justify-content:center">
+      <button id="cert-yes-btn" class="result-btn" style="max-width:130px;padding:20px;font-size:18px"
+        onclick="setCert('Yes')">✅ Yes</button>
+      <button id="cert-no-btn" class="result-btn" style="max-width:130px;padding:20px;font-size:18px"
+        onclick="setCert('No')">❌ No</button>
+    </div>
+  </div>
+  <div class="card" id="cert-address-card" style="font-size:14px;color:var(--grey)">
+    <strong id="cert-address"></strong>
+    <div id="cert-date" style="margin-top:4px"></div>
+  </div>
+  <div class="bottom-action">
+    <button class="btn btn-green" id="submit-btn" onclick="submitReport()">
+      Submit &amp; Generate PDF
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN: Confirmation
+═══════════════════════════════════════════════════════════════ -->
+<div id="screen-confirm" class="screen" style="padding-top:0">
+  <div class="big-icon" id="confirm-icon">✅</div>
+  <h2 id="confirm-title">Report Submitted!</h2>
+  <p id="confirm-body">The completed PDF has been emailed to hello@leadprobe.com</p>
+  <button class="btn btn-primary" style="width:auto;padding:14px 32px" id="confirm-download">
+    Download PDF
+  </button>
+  <button class="btn btn-outline" style="width:auto;padding:12px 24px;margin-top:8px;font-size:15px"
+    onclick="goHome()">Back to Home</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  CONFIGURATION
+// ═══════════════════════════════════════════════════════════════════════════
+const CONFIG = {
+  // ── IMPORTANT: Update these after deploying ──────────────────────────────
+  BACKEND_URL: "https://leadprobe-backend.onrender.com",
+  API_KEY:     "70979c7cf17491b8ca596020af27cc5a0a61a1177d52bfd05f9f7358a5b8cd45",
+
+  // ── Google OAuth ──
+  CLIENT_ID:    "1061499872937-bjd31skohfmmgaivd8cfi4o3a1vrsqd3.apps.googleusercontent.com",
+  REDIRECT_URI: (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+    ? "http://localhost:8080"
+    : location.origin,
+  SCOPE:        "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/contacts",
+
+  // ── Calendar IDs per inspector ──
+  CALENDARS: {
+    "Bill True":   "21ab846f5423c7b8f8fb1080fd11e19cfcdf48e972d46a366a26ed741c15e849@group.calendar.google.com",
+    "Dave Basham": "0267c0f5bccd1048016a2f48a476305fe2c5b5cd294fa2b7269696deedfba480@group.calendar.google.com",
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════════════
+let state = {
+  inspector:    null,   // "Bill True" | "Dave Basham"
+  accessToken:  null,
+  tokenExpiry:  0,
+  job:          {},     // current job data
+  checklist:    {},     // { itemKey: { value, notes, photo, date } }
+  isReinspection: false,
+  certification: null,
+  pdfBlob:      null,
+  codeVerifier: null,
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  CHECKLIST DEFINITIONS
+// ═══════════════════════════════════════════════════════════════════════════
+const CITY_ITEMS = [
+  {key:"A", label:"Exterior Walls / Foundation",
+   guidance:"Check for deterioration, peeling paint, holes, cracks, or other structural defects in exterior walls and foundation.",
+   buttons:["Pass","Fail"]},
+  {key:"B", label:"Roof, Gutters & Downspouts",
+   guidance:"Inspect roof for missing/damaged shingles, gutters for proper attachment and drainage, downspouts directing water away from foundation.",
+   buttons:["Pass","Fail"]},
+  {key:"C", label:"Windows & Screens",
+   guidance:"All windows must open, close, and lock properly. Screens required for openable windows. No broken glazing.",
+   buttons:["Pass","Fail"]},
+  {key:"D", label:"Doors & Locks",
+   guidance:"Exterior doors must be solid, properly fitted, weather-stripped, and have working locks. Entry doors must be deadbolted.",
+   buttons:["Pass","Fail"]},
+  {key:"E", label:"Electrical Systems",
+   guidance:"No exposed wiring, overloaded circuits, missing covers. Outlets must function. GFCIs required in wet areas.",
+   buttons:["Pass","Fail"]},
+  {key:"F", label:"Plumbing / Water Supply",
+   guidance:"Hot and cold water must flow from all fixtures. No visible leaks, corrosion, or cross-connections. Water heater properly installed.",
+   buttons:["Pass","Fail","N/A"]},
+  {key:"G", label:"Heating System",
+   guidance:"Heating system must maintain 68°F. Inspect for proper operation, venting, and safety devices. No combustion odors.",
+   buttons:["Pass","Fail"]},
+  {key:"H", label:"Interior Surfaces",
+   guidance:"Walls, ceilings, and floors must be free of deterioration, holes, and peeling paint. Floor covering secure and intact.",
+   buttons:["Pass","Fail"]},
+  {key:"I", label:"Stairs, Railings & Porches",
+   guidance:"All stairs must be structurally sound with uniform risers. Railings required for stairs with 3+ steps. No sagging or rot.",
+   buttons:["Pass","Fail"]},
+  {key:"J", label:"Smoke & CO Detectors",
+   guidance:"Working smoke detector required on every level and in each bedroom. CO detector required if gas/oil appliances present.",
+   buttons:["Pass","Fail"]},
+  {key:"K", label:"Bedroom Egress",
+   guidance:"Each bedroom must have at least one openable window or door to outside with minimum 5.7 sq ft opening area.",
+   buttons:["Pass","Fail"]},
+  {key:"L", label:"Kitchen Facilities",
+   guidance:"Kitchen must have working sink with hot/cold water, working stove/range connections, and adequate storage. No pest evidence.",
+   buttons:["Pass","Fail"]},
+  {key:"M", label:"Sanitation / Pest Control",
+   guidance:"Evidence of rodent/roach infestation requires referral to DHCD/311. Check for droppings, nesting materials, entry points.",
+   buttons:["Pass","Refer"]},
+  {key:"N", label:"Lead Paint Hazards",
+   guidance:"Refer to DHCD if chipping, flaking, or deteriorating paint found in pre-1978 unit with child residents.",
+   buttons:["Pass","Refer"]},
+  {key:"O", label:"Fire Safety / Egress",
+   guidance:"Blocked or inadequate egress routes require referral. Verify fire doors self-close and latch. Hallways unobstructed.",
+   buttons:["Pass","Refer"]},
+  {key:"P", label:"Structural Hazards",
+   guidance:"Refer if structural compromise discovered: sagging beams, settlement cracks, unstable walls or ceilings.",
+   buttons:["Pass","Refer","N/A"]},
+  {key:"Q", label:"Other Health / Safety Hazards",
+   guidance:"Any condition not covered above that poses an immediate health or safety risk should be referred to 311.",
+   buttons:["Pass","Refer"]},
+];
+
+const COUNTY_ITEMS = [
+  {key:"A", label:"Exterior Structure",
+   guidance:"Inspect walls, foundation, roof, gutters, and downspouts for structural soundness and weatherproofing.",
+   buttons:["Yes","No"]},
+  {key:"B", label:"Windows & Doors",
+   guidance:"All windows and doors must be operable, weathertight, and securable. Screens required for openable windows.",
+   buttons:["Yes","No"]},
+  {key:"C", label:"Electrical System",
+   guidance:"Panel, wiring, outlets, and fixtures must be in safe, working condition. GFCIs required in kitchens/baths.",
+   buttons:["Yes","No"]},
+  {key:"D", label:"Plumbing & Water",
+   guidance:"Adequate hot/cold water. No leaks or cross-connections. Water heater properly vented and pressure-relieved.",
+   buttons:["Yes","No"]},
+  {key:"E", label:"Heating",
+   guidance:"Heating system capable of maintaining 68°F. Properly vented. No combustion hazards.",
+   buttons:["Yes","No"]},
+  {key:"F", label:"Interior Surfaces",
+   guidance:"Walls, ceilings, and floors free from deterioration. Lead paint hazard if applicable.",
+   buttons:["Yes","No"]},
+  {key:"G", label:"Smoke / CO Detectors",
+   guidance:"Working smoke detectors on each level. CO detector if fossil fuel appliances present.",
+   buttons:["Yes","No","N/A"]},
+  {key:"H", label:"Egress",
+   guidance:"Adequate means of egress from all sleeping rooms and levels. Egress windows per code.",
+   buttons:["Yes","No","N/A"]},
+  {key:"I", label:"Substantial Hazard Found",
+   guidance:"Select Yes if a substantial hazard was identified during this inspection. No is the passing result.",
+   buttons:["Yes","No"], flagged:"Yes"},
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SCREEN NAVIGATION
+// ═══════════════════════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+function goBack(screenId) { showScreen(screenId); }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════════════════════
+function toast(msg, duration=2500) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), duration);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  INSPECTOR SELECT
+// ═══════════════════════════════════════════════════════════════════════════
+function selectInspector(name) {
+  state.inspector = name;
+  localStorage.setItem("inspector", name);
+  document.getElementById("inspector-bill").classList.toggle("selected", name==="Bill True");
+  document.getElementById("inspector-dave").classList.toggle("selected", name==="Dave Basham");
+  setTimeout(() => checkAuthAndGo(), 200);
+}
+
+function switchInspector() {
+  localStorage.removeItem("inspector");
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("token_expiry");
+  state.inspector = null;
+  state.accessToken = null;
+  showScreen("screen-inspector");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  OAUTH 2.0 PKCE
+// ═══════════════════════════════════════════════════════════════════════════
+function randomBase64url(len) {
+  const arr = new Uint8Array(len);
+  crypto.getRandomValues(arr);
+  return btoa(String.fromCharCode(...arr)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+async function sha256base64url(plain) {
+  const enc  = new TextEncoder().encode(plain);
+  const hash = await crypto.subtle.digest("SHA-256", enc);
+  return btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+async function startOAuth() {
+  const verifier  = randomBase64url(64);
+  const challenge = await sha256base64url(verifier);
+  state.codeVerifier = verifier;
+  sessionStorage.setItem("pkce_verifier",  verifier);
+  sessionStorage.setItem("pkce_inspector", state.inspector);
+
+  const params = new URLSearchParams({
+    client_id:             CONFIG.CLIENT_ID,
+    redirect_uri:          CONFIG.REDIRECT_URI,
+    response_type:         "code",
+    scope:                 CONFIG.SCOPE,
+    code_challenge:        challenge,
+    code_challenge_method: "S256",
+    access_type:           "offline",
+    prompt:                "consent",
+    state:                 "leadprobe_auth",
+  });
+  window.location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + params;
+}
+
+async function handleOAuthCallback() {
+  const params   = new URLSearchParams(window.location.search);
+  const code     = params.get("code");
+  const errParam = params.get("error");
+  if (!code && !errParam) return false;
+
+  // Clean URL
+  window.history.replaceState({}, document.title, window.location.pathname);
+
+  if (errParam) { toast("Calendar access denied — using manual entry"); skipAuth(); return true; }
+
+  const verifier = sessionStorage.getItem("pkce_verifier");
+  const savedInsp= sessionStorage.getItem("pkce_inspector");
+  if (savedInsp) { state.inspector = savedInsp; localStorage.setItem("inspector", savedInsp); }
+
+  try {
+    const resp = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: new URLSearchParams({
+        code,
+        client_id:     CONFIG.CLIENT_ID,
+        redirect_uri:  CONFIG.REDIRECT_URI,
+        grant_type:    "authorization_code",
+        code_verifier: verifier,
+      }),
+    });
+    const data = await resp.json();
+    if (data.access_token) {
+      const expiry = Date.now() + (data.expires_in || 3600)*1000;
+      saveToken(data.access_token, expiry);
+      sessionStorage.removeItem("pkce_verifier");
+      sessionStorage.removeItem("pkce_inspector");
+    }
+  } catch(e) { console.error("Token exchange failed", e); }
+  return true;
+}
+
+function saveToken(token, expiry) {
+  state.accessToken = token;
+  state.tokenExpiry = expiry;
+  localStorage.setItem("access_token",  token);
+  localStorage.setItem("token_expiry",  expiry);
+}
+
+function loadToken() {
+  const token  = localStorage.getItem("access_token");
+  const expiry = parseInt(localStorage.getItem("token_expiry")||"0");
+  if (token && expiry > Date.now() + 60000) {
+    state.accessToken = token;
+    state.tokenExpiry = expiry;
+    return true;
+  }
+  return false;
+}
+
+function checkAuthAndGo() {
+  if (loadToken()) { goHome(); }
+  else             { showScreen("screen-auth"); }
+}
+
+function skipAuth() { state.accessToken = null; goHome(); }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  CALENDAR FETCH & PARSING
+// ═══════════════════════════════════════════════════════════════════════════
+function todayISO() {
+  const d = new Date();
+  return d.toISOString().split("T")[0];
+}
+
+async function fetchTodaysJobs() {
+  if (!state.accessToken) return null;
+  const calId = CONFIG.CALENDARS[state.inspector];
+  if (!calId)  return null;
+
+  const today = todayISO();
+  const tMin  = today + "T00:00:00Z";
+  const tMax  = today + "T23:59:59Z";
+  const url   = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events`
+              + `?timeMin=${tMin}&timeMax=${tMax}&singleEvents=true&orderBy=startTime`;
+  try {
+    const resp = await fetch(url, {headers:{Authorization:"Bearer "+state.accessToken}});
+    if (resp.status === 401) { localStorage.removeItem("access_token"); return null; }
+    const data = await resp.json();
+    return (data.items || []).filter(ev => isRCEvent(ev));
+  } catch(e) { return null; }
+}
+
+// Match: optional N, optional **, optional RE, then R or RC as first token
+const RC_REGEX = /^(?:N)?(?:\*{1,2})?(?:RE)?(?:\s*)(RC?)\b/i;
+
+function isRCEvent(ev) {
+  const title = (ev.summary || "").trim();
+  return RC_REGEX.test(title);
+}
+
+function parseEvent(ev) {
+  const title    = (ev.summary  || "").trim();
+  const location = (ev.location || "").trim();
+  const desc     = (ev.description || "").trim();
+
+  // Type code
+  const m    = title.match(RC_REGEX);
+  const code = m ? m[1].toUpperCase() : "R";
+  const jur  = code === "RC" ? "county" : "city";
+
+  // Strip prefixes to get rest of title
+  const rest = title.replace(/^(?:N)?(?:\*{1,2})?(?:RE)?\s*RC?\s*/i, "").trim();
+
+  // Address: use location field first
+  let address = "";
+  let clientName = "";
+  if (location) {
+    address = location;
+  } else {
+    // Parse from title: starts at first numeric token
+    const tokens = rest.split(/\s+/);
+    const addrStop = /^(twmy|swmy|\d{4}|\$|\d{3}-\d{4}|[A-Z]{2,4}$)/i;
+    let addrTokens = [];
+    let inAddr = false;
+    let clientTokens = [];
+    let pastAddr = false;
+    for (const tok of tokens) {
+      if (!inAddr && /^\d/.test(tok)) { inAddr = true; }
+      if (inAddr && !pastAddr) {
+        if (addrStop.test(tok)) { pastAddr = true; clientTokens.push(tok); }
+        else addrTokens.push(tok);
+      } else if (pastAddr) {
+        const stop2 = /^(twmy|swmy|\d{4}|\$)/i;
+        if (stop2.test(tok)) break;
+        clientTokens.push(tok);
+      }
+    }
+    address    = addrTokens.join(" ");
+    clientName = clientTokens.join(" ");
+  }
+
+  // Phone from description: first 10-digit sequence (strip non-digits)
+  let phone = "";
+  const digits = desc.replace(/\D/g,"");
+  const phoneM = digits.match(/\d{10}/);
+  if (phoneM) phone = phoneM[0].replace(/(\d{3})(\d{3})(\d{4})/, "($1) $2-$3");
+
+  // Email from description
+  let email = "";
+  const emailM = desc.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/);
+  if (emailM) email = emailM[0];
+
+  return {
+    eventId:    ev.id,
+    title,
+    address,
+    unit:       "",
+    zip:        "",
+    jurisdiction: jur,
+    homeType:   "1-2 Family Rowhome",
+    bedrooms:   "",
+    unitsInBuilding: "",
+    clientName,
+    clientPhone: phone,
+    clientEmail: email,
+    requestorAddress: "",
+    role:        "Manager",
+    rawDesc:     desc,
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  HOME SCREEN
+// ═══════════════════════════════════════════════════════════════════════════
+async function goHome() {
+  document.getElementById("home-insp-label").textContent = state.inspector || "";
+  showScreen("screen-home");
+
+  const listEl  = document.getElementById("job-list");
+  const statusEl= document.getElementById("home-calendar-status");
+  const msgEl   = document.getElementById("home-cal-msg");
+  listEl.innerHTML = "<p style='color:var(--grey);text-align:center;padding:20px'>Loading…</p>";
+  statusEl.style.display = "none";
+
+  const jobs = await fetchTodaysJobs();
+
+  if (jobs === null) {
+    listEl.innerHTML = "";
+    statusEl.style.display = "block";
+    msgEl.textContent = state.accessToken
+      ? "Could not reach Google Calendar. Add a job manually."
+      : "Calendar not connected. Add a job manually.";
+    return;
+  }
+
+  if (jobs.length === 0) {
+    listEl.innerHTML = "<p style='color:var(--grey);text-align:center;padding:20px'>No R/RC inspections scheduled for today.</p>";
+    return;
+  }
+
+  listEl.innerHTML = "";
+  for (const ev of jobs) {
+    const parsed = parseEvent(ev);
+    const card   = document.createElement("div");
+    card.className = "job-card";
+    const badgeClass = parsed.jurisdiction === "county" ? "county" : "";
+    card.innerHTML = `
+      <h3>${parsed.address || parsed.title}</h3>
+      <div class="job-meta">
+        <span class="job-type-badge ${badgeClass}">${parsed.jurisdiction === "county" ? "Baltimore County" : "Baltimore City"}</span>
+        ${parsed.clientName ? parsed.clientName : ""}
+        ${parsed.clientPhone ? " · " + parsed.clientPhone : ""}
+      </div>`;
+    card.addEventListener("click", () => openJob(parsed));
+    listEl.appendChild(card);
+  }
+}
+
+function openManualJob() {
+  state.job = { jurisdiction:"city", homeType:"1-2 Family Rowhome", role:"Manager" };
+  state.isReinspection = false;
+  populateSetupForm(state.job);
+  showScreen("screen-setup");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  JOB SETUP
+// ═══════════════════════════════════════════════════════════════════════════
+function openJob(job) {
+  state.job = { ...job };
+
+  // Check reinspection
+  const prevKey  = "insp_" + normalizeAddr(job.address);
+  const prevData = JSON.parse(localStorage.getItem(prevKey) || "null");
+  if (prevData) {
+    state.isReinspection = true;
+    state.checklist      = prevData.checklist || {};
+    // Carry forward old checklist so reinspection fills re-insp columns
+    document.getElementById("reinsp-banner").classList.add("visible");
+  } else {
+    state.isReinspection = false;
+    state.checklist      = {};
+    document.getElementById("reinsp-banner").classList.remove("visible");
+  }
+
+  populateSetupForm(state.job);
+  showScreen("screen-setup");
+}
+
+function normalizeAddr(addr) {
+  return (addr || "").toLowerCase().replace(/[^a-z0-9]/g,"_");
+}
+
+function populateSetupForm(job) {
+  document.getElementById("setup-address").value          = job.address      || "";
+  document.getElementById("setup-unit").value             = job.unit         || "";
+  document.getElementById("setup-zip").value              = job.zip          || "";
+  document.getElementById("setup-jurisdiction").value     = job.jurisdiction || "city";
+  document.getElementById("setup-hometype").value         = job.homeType     || "1-2 Family Rowhome";
+  document.getElementById("setup-bedrooms").value         = job.bedrooms     || "";
+  document.getElementById("setup-units-bldg").value       = job.unitsInBuilding || "";
+  document.getElementById("setup-client-name").value      = job.clientName   || "";
+  document.getElementById("setup-client-phone").value     = job.clientPhone  || "";
+  document.getElementById("setup-client-email").value     = job.clientEmail  || "";
+  document.getElementById("setup-requestor-address").value= job.requestorAddress || "";
+  document.getElementById("setup-role").value             = job.role         || "Manager";
+  updateJurisdiction();
+
+  if (job.rawDesc) {
+    document.getElementById("setup-desc-title").style.display = "";
+    document.getElementById("setup-desc-panel").style.display  = "";
+    document.getElementById("setup-desc-text").textContent     = job.rawDesc;
+  } else {
+    document.getElementById("setup-desc-title").style.display = "none";
+    document.getElementById("setup-desc-panel").style.display  = "none";
+  }
+}
+
+function updateJurisdiction() {
+  const jur = document.getElementById("setup-jurisdiction").value;
+  document.getElementById("setup-hometype-wrap").style.display = jur === "city" ? "" : "none";
+}
+
+function readSetupForm() {
+  return {
+    address:         document.getElementById("setup-address").value.trim(),
+    unit:            document.getElementById("setup-unit").value.trim(),
+    zip:             document.getElementById("setup-zip").value.trim(),
+    jurisdiction:    document.getElementById("setup-jurisdiction").value,
+    homeType:        document.getElementById("setup-hometype").value,
+    bedrooms:        document.getElementById("setup-bedrooms").value.trim(),
+    unitsInBuilding: document.getElementById("setup-units-bldg").value.trim(),
+    clientName:      document.getElementById("setup-client-name").value.trim(),
+    clientPhone:     document.getElementById("setup-client-phone").value.trim(),
+    clientEmail:     document.getElementById("setup-client-email").value.trim(),
+    requestorAddress:document.getElementById("setup-requestor-address").value.trim(),
+    role:            document.getElementById("setup-role").value,
+    rawDesc:         state.job.rawDesc || "",
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  CHECKLIST BUILD
+// ═══════════════════════════════════════════════════════════════════════════
+function startChecklist() {
+  state.job = readSetupForm();
+  if (!state.job.address) { toast("Please enter an address"); return; }
+
+  const items = state.job.jurisdiction === "county" ? COUNTY_ITEMS : CITY_ITEMS;
+  document.getElementById("checklist-title").textContent =
+    state.job.jurisdiction === "county" ? "County PAI Checklist" : "City DHCD Checklist";
+
+  buildChecklistUI(items);
+  showScreen("screen-checklist");
+  updateProgress();
+}
+
+function buildChecklistUI(items) {
+  const container = document.getElementById("checklist-items");
+  container.innerHTML = "";
+
+  for (const item of items) {
+    const existing = state.checklist[item.key] || {};
+    const wrap = document.createElement("div");
+    wrap.className = "checklist-item";
+    wrap.id = "item-wrap-" + item.key;
+
+    const btnHtml = item.buttons.map(b => {
+      const cls  = b.toLowerCase().replace("/"," ");
+      const sel  = existing.value && existing.value.toLowerCase() === b.toLowerCase() ? " sel" : "";
+      return `<button class="result-btn ${cls}${sel}" onclick="setResult('${item.key}','${b}',this)">${b}</button>`;
+    }).join("");
+
+    const photoThumb = existing.photo
+      ? `<img class="photo-thumb" src="${existing.photo}" alt="photo"/>`
+      : "";
+
+    wrap.innerHTML = `
+      <div class="item-header">
+        <div class="item-key">${item.key}</div>
+        <div class="item-label">${item.label}</div>
+        <button class="expand-btn" onclick="toggleItem('${item.key}')">▾</button>
+      </div>
+      <div class="item-body" id="body-${item.key}">
+        <div class="item-guidance">${item.guidance}</div>
+        <div class="result-btns">${btnHtml}</div>
+        <textarea class="notes-input" id="notes-${item.key}" placeholder="Notes (optional)"
+          oninput="saveNotes('${item.key}',this.value)">${existing.notes||""}</textarea>
+        <div class="photo-area">
+          <button class="photo-btn" onclick="capturePhoto('${item.key}')">📷 Photo</button>
+          <div id="photo-${item.key}">${photoThumb}</div>
+        </div>
+      </div>`;
+    container.appendChild(wrap);
+  }
+}
+
+function toggleItem(key) {
+  const body = document.getElementById("body-" + key);
+  body.classList.toggle("open");
+  const btn = body.previousElementSibling.querySelector(".expand-btn");
+  btn.textContent = body.classList.contains("open") ? "▴" : "▾";
+}
+
+function setResult(key, value, btn) {
+  // Toggle off if already selected
+  if (state.checklist[key] && state.checklist[key].value === value) {
+    state.checklist[key].value = "";
+    btn.closest(".result-btns").querySelectorAll(".result-btn").forEach(b => b.classList.remove("sel"));
+    updateProgress();
+    return;
+  }
+  if (!state.checklist[key]) state.checklist[key] = {};
+  state.checklist[key].value = value;
+  state.checklist[key].date  = new Date().toLocaleDateString("en-US");
+  btn.closest(".result-btns").querySelectorAll(".result-btn").forEach(b => b.classList.remove("sel"));
+  btn.classList.add("sel");
+
+  // Auto-expand next unanswered
+  const items = state.job.jurisdiction === "county" ? COUNTY_ITEMS : CITY_ITEMS;
+  const idx   = items.findIndex(i => i.key === key);
+  if (idx >= 0 && idx < items.length-1) {
+    const nextKey = items[idx+1].key;
+    const nextBody= document.getElementById("body-" + nextKey);
+    if (nextBody && !nextBody.classList.contains("open")) {
+      // close current, open next
+      const curBody = document.getElementById("body-" + key);
+      curBody.classList.remove("open");
+      document.getElementById("item-wrap-"+key).querySelector(".expand-btn").textContent = "▾";
+      nextBody.classList.add("open");
+      document.getElementById("item-wrap-"+nextKey).querySelector(".expand-btn").textContent = "▴";
+      document.getElementById("item-wrap-"+nextKey).scrollIntoView({behavior:"smooth",block:"start"});
+    }
+  }
+  updateProgress();
+}
+
+function saveNotes(key, val) {
+  if (!state.checklist[key]) state.checklist[key] = {};
+  state.checklist[key].notes = val;
+}
+
+function capturePhoto(key) {
+  const input = document.createElement("input");
+  input.type  = "file";
+  input.accept= "image/*";
+  input.capture= "environment";
+  input.onchange = e => {
+    const file   = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const data = ev.target.result;
+      if (!state.checklist[key]) state.checklist[key] = {};
+      state.checklist[key].photo = data;
+      const area = document.getElementById("photo-" + key);
+      area.innerHTML = `<img class="photo-thumb" src="${data}" alt="photo"/>`;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+}
+
+function updateProgress() {
+  const items = state.job.jurisdiction === "county" ? COUNTY_ITEMS : CITY_ITEMS;
+  const answered = items.filter(i => state.checklist[i.key] && state.checklist[i.key].value).length;
+  const total    = items.length;
+  const pct      = total ? Math.round(answered/total*100) : 0;
+  document.getElementById("prog-fill").style.width  = pct + "%";
+  document.getElementById("prog-label").textContent = `${answered} of ${total} answered`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SUMMARY
+// ═══════════════════════════════════════════════════════════════════════════
+function goToSummary() {
+  const items = state.job.jurisdiction === "county" ? COUNTY_ITEMS : CITY_ITEMS;
+  const unanswered = items.filter(i => !(state.checklist[i.key] && state.checklist[i.key].value));
+  if (unanswered.length > 0) {
+    const keys = unanswered.map(i=>i.key).join(", ");
+    toast(`Unanswered: ${keys}`, 3500);
+  }
+
+  // Stats
+  let counts = {pass:0, fail:0, refer:0, na:0, yes:0, no:0};
+  for (const item of items) {
+    const v = (state.checklist[item.key]?.value || "").toLowerCase();
+    if (v === "pass")  counts.pass++;
+    else if (v === "fail")  counts.fail++;
+    else if (v === "refer") counts.refer++;
+    else if (v === "n/a")   counts.na++;
+    else if (v === "yes")   counts.yes++;
+    else if (v === "no")    counts.no++;
+  }
+
+  const statsEl = document.getElementById("summary-stats");
+  if (state.job.jurisdiction === "county") {
+    statsEl.innerHTML = `
+      <div class="stat-box stat-pass"><div class="stat-num">${counts.yes}</div><div class="stat-lbl">Yes</div></div>
+      <div class="stat-box stat-fail"><div class="stat-num">${counts.no}</div><div class="stat-lbl">No</div></div>`;
+  } else {
+    statsEl.innerHTML = `
+      <div class="stat-box stat-pass"><div class="stat-num">${counts.pass}</div><div class="stat-lbl">Pass</div></div>
+      <div class="stat-box stat-fail"><div class="stat-num">${counts.fail}</div><div class="stat-lbl">Fail</div></div>
+      <div class="stat-box stat-refer"><div class="stat-num">${counts.refer}</div><div class="stat-lbl">Refer</div></div>
+      <div class="stat-box stat-na"><div class="stat-num">${counts.na}</div><div class="stat-lbl">N/A</div></div>`;
+  }
+
+  // Row list
+  const rowsEl = document.getElementById("summary-rows");
+  rowsEl.innerHTML = "";
+  for (const item of items) {
+    const v    = (state.checklist[item.key]?.value || "—");
+    const vl   = v.toLowerCase();
+    let badgeCls = "";
+    if (vl==="pass") badgeCls="badge-pass";
+    else if (vl==="fail") badgeCls="badge-fail";
+    else if (vl==="n/a") badgeCls="badge-na";
+    else if (vl==="refer") badgeCls="badge-refer";
+    else if (vl==="yes") badgeCls="badge-yes";
+    else if (vl==="no") badgeCls="badge-no";
+    const row = document.createElement("div");
+    row.className = "summary-row";
+    row.innerHTML = `<span><strong class="summary-key">${item.key}</strong>&nbsp;&nbsp;${item.label}</span>
+      <span class="badge ${badgeCls}">${v}</span>`;
+    rowsEl.appendChild(row);
+  }
+
+  // 311 field
+  const hasRefer = counts.refer > 0;
+  const ref311Wrap = document.getElementById("ref311-wrap");
+  ref311Wrap.style.display = hasRefer ? "" : "none";
+
+  showScreen("screen-summary");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  CERTIFICATION
+// ═══════════════════════════════════════════════════════════════════════════
+function goCertification() {
+  state.certification = null;
+  document.getElementById("cert-yes-btn").classList.remove("sel");
+  document.getElementById("cert-no-btn").classList.remove("sel");
+  document.getElementById("cert-address").textContent = state.job.address || "";
+  document.getElementById("cert-date").textContent    = new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+  showScreen("screen-cert");
+}
+
+function setCert(val) {
+  state.certification = val;
+  document.getElementById("cert-yes-btn").classList.toggle("sel", val==="Yes");
+  document.getElementById("cert-no-btn").classList.toggle("sel",  val==="No");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SUBMIT
+// ═══════════════════════════════════════════════════════════════════════════
+async function submitReport() {
+  if (!state.certification) { toast("Please select Yes or No"); return; }
+
+  const btn = document.getElementById("submit-btn");
+  btn.innerHTML = '<span class="spinner"></span> Generating PDF…';
+  btn.disabled  = true;
+
+  const today = new Date().toLocaleDateString("en-US");
+
+  // Build checklist items — strip photo data to avoid huge payload
+  const itemsPayload = {};
+  for (const [k, v] of Object.entries(state.checklist)) {
+    itemsPayload[k] = { value: v.value, notes: v.notes||"", date: v.date||today };
+    if (state.isReinspection) {
+      itemsPayload[k].reinspValue = v.value;
+      itemsPayload[k].reinspDate  = today;
+    }
+  }
+
+  const payload = {
+    inspectorName:  state.inspector,
+    jurisdiction:   state.job.jurisdiction,
+    inspectionDate: today,
+    certification:  state.certification,
+    isReinspection: state.isReinspection,
+    ref311:         (document.getElementById("ref311-input")?.value || "").trim(),
+    job:            state.job,
+    items:          itemsPayload,
+  };
+
+  try {
+    const resp = await fetch(CONFIG.BACKEND_URL + "/generate-report", {
+      method:  "POST",
+      headers: {"Content-Type":"application/json"},
+      body:    JSON.stringify(payload),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(()=>({error:"Unknown error"}));
+      throw new Error(err.error || "Server error " + resp.status);
+    }
+
+    const blob    = await resp.blob();
+    state.pdfBlob = blob;
+    const emailStatus = resp.headers.get("X-Email-Status") || "";
+
+    // Save to localStorage for reinspection detection
+    const storageKey = "insp_" + normalizeAddr(state.job.address);
+    localStorage.setItem(storageKey, JSON.stringify({
+      checklist: state.checklist,
+      date:      today,
+      inspector: state.inspector,
+    }));
+
+    // Confirmation screen
+    const passed = state.certification === "Yes";
+    document.getElementById("confirm-icon").textContent  = passed ? "✅" : "📋";
+    document.getElementById("confirm-title").textContent = passed ? "Inspection Passed!" : "Inspection Complete";
+    document.getElementById("confirm-body").textContent  =
+      emailStatus.startsWith("sent")
+        ? "PDF emailed to hello@leadprobe.com"
+        : "PDF generated. Email: " + emailStatus;
+
+    const dlBtn = document.getElementById("confirm-download");
+    dlBtn.onclick = () => {
+      const url = URL.createObjectURL(blob);
+      const a   = Object.assign(document.createElement("a"), {href:url, download:"inspection.pdf"});
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    showScreen("screen-confirm");
+
+  } catch(e) {
+    toast("Error: " + e.message, 5000);
+    btn.innerHTML = "Submit & Generate PDF";
+    btn.disabled  = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SEND SCHEDULES
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Schedule inspector roster (mirrors backend) ───────────────────────────
+const SCHEDULE_INSPECTORS = [
+  { name:"Mark",       phone:"+14106987246", role:"lead",   calId:"40e003336eece7c4d6de8b02111c88b01e99ca8cbb8ebe2661544c93a0908945@group.calendar.google.com" },
+  { name:"David King", phone:"+14437438489", role:"lead",   calId:"8652737b9bfe920e7a897f59c51ee59ec2398c7d520236d30c6093bff24891ad@group.calendar.google.com" },
+  { name:"Chakeema",   phone:"+12409687442", role:"lead",   calId:"af717a05d9eaa272901eec404de272c99979bfa603283338fbb0ebbc99a3fd9c@group.calendar.google.com" },
+  { name:"Norm",       phone:"+14438142014", role:"lead",   calId:"05ccca724b30d5feb091af97d5db00b322749d805ea59a52ee8715f18ba57a97@group.calendar.google.com" },
+  { name:"Bill",       phone:"+14103715613", role:"rental", calId:"21ab846f5423c7b8f8fb1080fd11e19cfcdf48e972d46a366a26ed741c15e849@group.calendar.google.com" },
+  { name:"Dave",       phone:"+16673598156", role:"rental", calId:"0267c0f5bccd1048016a2f48a476305fe2c5b5cd294fa2b7269696deedfba480@group.calendar.google.com" },
+];
+
+function _targetDate(role) {
+  const d = new Date();
+  d.setDate(d.getDate() + (role === "lead" ? 2 : 1));
+  return d;
+}
+
+function _fmtDate(d) {
+  return d.toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" });
+}
+
+function _fmtDateShort(d) {
+  return d.toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" });
+}
+
+function _isoDay(d) {
+  // Returns YYYY-MM-DD in local time
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+}
+
+async function _fetchCalEvents(calId, targetDate, token) {
+  const dayStart = new Date(targetDate); dayStart.setHours(0,0,0,0);
+  const dayEnd   = new Date(targetDate); dayEnd.setHours(23,59,59,999);
+  const params = new URLSearchParams({
+    timeMin: dayStart.toISOString(),
+    timeMax: dayEnd.toISOString(),
+    singleEvents: "true",
+    orderBy: "startTime",
+  });
+  const resp = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?${params}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (!resp.ok) throw new Error(`Calendar fetch failed: ${resp.status}`);
+  const data = await resp.json();
+  return data.items || [];
+}
+
+function _fmtEventTime(ev) {
+  if (ev.start.date) return "All day";
+  const dt = new Date(ev.start.dateTime);
+  return dt.toLocaleTimeString("en-US", { hour:"numeric", minute:"2-digit", hour12:true, timeZone:"America/New_York" });
+}
+
+function _buildSmsBody(insp, events, targetDate) {
+  const dayStr = _fmtDate(targetDate);
+  const count  = events.length;
+  const noun   = count === 1 ? "inspection" : "inspections";
+  return `LeadProbe: Schedule ready for ${dayStr}. You have ${count} ${noun}.`;
+}
+
+// Holds previewed payloads so Send can reuse them without re-fetching
+let _schedulePayload = null;
+
+async function openSendSchedules() {
+  showScreen("screen-schedules");
+  _schedulePayload = null;
+  await _buildSchedulePreview();
+}
+
+async function _buildSchedulePreview() {
+  const statusText = document.getElementById("sched-status-text");
+  const listEl     = document.getElementById("sched-preview-list");
+  const sendBtn    = document.getElementById("btn-send-all");
+
+  statusText.style.color = "var(--grey)";
+  statusText.textContent = "Loading schedules...";
+  listEl.innerHTML = "";
+  sendBtn.disabled = true;
+  _schedulePayload = null;
+
+  // Ensure we have a valid Google token
+  let token = state.accessToken;
+  if (!token || Date.now() > state.tokenExpiry - 60000) {
+    statusText.style.color = "var(--amber)";
+    statusText.textContent = "Google Calendar not connected — please connect from the main screen first.";
+    return;
+  }
+
+  // Check sent status
+  let sentToday = false;
+  try {
+    const sr = await fetch(CONFIG.BACKEND_URL + "/schedule-status", { headers:{ "X-API-Key": CONFIG.API_KEY } });
+    const sd = await sr.json();
+    sentToday = sd.sent_today || false;
+  } catch(_) {}
+
+  // Fetch all 6 calendars
+  const texts  = [];
+  const cards  = [];
+  let anyError = false;
+
+  for (const insp of SCHEDULE_INSPECTORS) {
+    const target = _targetDate(insp.role);
+    let events = [], errorMsg = null;
+    try {
+      events = await _fetchCalEvents(insp.calId, target, token);
+    } catch(e) {
+      errorMsg = e.message;
+      anyError = true;
+    }
+
+    const body = _buildSmsBody(insp, events, target);
+    texts.push({ to: insp.phone, name: insp.name, body });
+
+    const roleLabel = insp.role === "lead" ? "Lead · 2 days out" : "Rental · Tomorrow";
+    const dateLabel = _fmtDateShort(target);
+    const count     = events.length;
+
+    const rows = errorMsg
+      ? `<div style="font-size:13px;color:var(--red);padding-top:6px">⚠️ ${errorMsg}</div>`
+      : events.length > 0
+        ? events.map(ev => `
+            <div style="font-size:13px;padding:5px 0;border-top:1px solid var(--border);display:flex;gap:8px">
+              <span style="color:var(--grey);min-width:72px;flex-shrink:0">${_fmtEventTime(ev)}</span>
+              <span>${ev.summary || "(no title)"}${ev.location ? " &middot; " + ev.location : ""}</span>
+            </div>`).join("")
+        : `<div style="font-size:13px;color:var(--grey);padding-top:6px">No inspections scheduled</div>`;
+
+    cards.push(`
+      <div class="card" style="margin-bottom:4px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
+          <div>
+            <div style="font-weight:700;font-size:16px">${insp.name}</div>
+            <div style="font-size:12px;color:var(--grey)">${roleLabel} &middot; ${dateLabel}</div>
+          </div>
+          <div style="font-size:24px;font-weight:800;color:${count>0?"var(--brand)":"var(--grey)"}">${count}</div>
+        </div>
+        ${rows}
+      </div>`);
+  }
+
+  listEl.innerHTML = cards.join("");
+  _schedulePayload = texts;
+
+  if (anyError) {
+    statusText.style.color = "var(--amber)";
+    statusText.textContent = "Some calendars had errors — review before sending";
+  } else if (sentToday) {
+    statusText.style.color = "var(--green)";
+    statusText.textContent = "Already sent today — preview is current";
+    sendBtn.textContent = "Resend All Schedules";
+  } else {
+    statusText.style.color = "var(--text)";
+    statusText.textContent = "Review schedules below, then send";
+    sendBtn.textContent = "Send All Schedules";
+  }
+  sendBtn.disabled = false;
+}
+
+async function sendAllSchedules() {
+  if (!_schedulePayload) { toast("Please wait for preview to load", 3000); return; }
+  const btn = document.getElementById("btn-send-all");
+  btn.disabled    = true;
+  btn.textContent = "Sending...";
+  try {
+    const resp = await fetch(CONFIG.BACKEND_URL + "/send-schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": CONFIG.API_KEY },
+      body: JSON.stringify(_schedulePayload),
+    });
+    const data = await resp.json();
+    if (data.error) {
+      toast("Error: " + data.error, 5000);
+      btn.disabled = false;
+      btn.textContent = "Send All Schedules";
+    } else {
+      const failed = (data.results || []).filter(r => r.status !== "sent");
+      if (failed.length === 0) {
+        toast("All schedules sent! ✓", 3000);
+      } else {
+        toast(`Sent with ${failed.length} error(s) — check texts`, 5000);
+      }
+      const statusText = document.getElementById("sched-status-text");
+      statusText.style.color = "var(--green)";
+      statusText.textContent = "Schedules sent today ✓";
+      btn.textContent = "Resend All Schedules";
+      btn.disabled = false;
+    }
+  } catch(e) {
+    toast("Error: " + e.message, 5000);
+    btn.disabled    = false;
+    btn.textContent = "Send All Schedules";
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  GOOGLE CONTACTS
+// ═══════════════════════════════════════════════════════════════════════════
+let _contactSearchTimer = null;
+let _currentContact = null; // full person object (with etag) when loaded from suggestions
+
+function onContactNameInput(val) {
+  _currentContact = null; // user typing freely — no longer tied to a saved contact
+  clearTimeout(_contactSearchTimer);
+  const el = document.getElementById("contact-suggestions");
+  if (!val || val.length < 2 || !state.accessToken) {
+    el.classList.remove("open");
+    return;
+  }
+  _contactSearchTimer = setTimeout(() => searchContacts(val), 400);
+}
+
+async function searchContacts(query) {
+  if (!state.accessToken) return;
+  try {
+    const url = new URL("https://people.googleapis.com/v1/people:searchContacts");
+    url.searchParams.set("query", query);
+    url.searchParams.set("readMask", "names,phoneNumbers,emailAddresses,addresses");
+    url.searchParams.set("pageSize", "6");
+    const resp = await fetch(url, { headers: { Authorization: "Bearer " + state.accessToken } });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    renderContactSuggestions(data.results || []);
+  } catch(e) { console.error("Contact search error", e); }
+}
+
+function renderContactSuggestions(results) {
+  const el = document.getElementById("contact-suggestions");
+  if (!results.length) { el.classList.remove("open"); return; }
+  el.innerHTML = results.map(r => {
+    const p    = r.person;
+    const name  = p.names?.[0]?.displayName || "";
+    const phone = p.phoneNumbers?.[0]?.value || "";
+    const email = p.emailAddresses?.[0]?.value || "";
+    const meta  = [phone, email].filter(Boolean).join(" · ");
+    const encoded = encodeURIComponent(JSON.stringify(p));
+    return `<div class="contact-suggestion-item" onclick="selectContact(decodeURIComponent('${encoded}'))">
+      <div class="contact-suggestion-name">${name}</div>
+      ${meta ? `<div class="contact-suggestion-meta">${meta}</div>` : ""}
+    </div>`;
+  }).join("");
+  el.classList.add("open");
+}
+
+function selectContact(personJson) {
+  const person = typeof personJson === "string" ? JSON.parse(personJson) : personJson;
+  _currentContact = person;
+  document.getElementById("setup-client-name").value          = person.names?.[0]?.displayName || "";
+  document.getElementById("setup-client-phone").value         = person.phoneNumbers?.[0]?.value || "";
+  document.getElementById("setup-client-email").value         = person.emailAddresses?.[0]?.value || "";
+  document.getElementById("setup-requestor-address").value    = person.addresses?.[0]?.formattedValue || person.addresses?.[0]?.streetAddress || "";
+  document.getElementById("contact-suggestions").classList.remove("open");
+  const s = document.getElementById("save-contact-status");
+  s.textContent = "Contact loaded"; s.style.color = "var(--green)";
+  setTimeout(() => { s.textContent = ""; s.style.color = ""; }, 2000);
+}
+
+async function saveContact() {
+  if (!state.accessToken) { toast("Connect Google Calendar first to save contacts"); return; }
+  const name  = document.getElementById("setup-client-name").value.trim();
+  const phone = document.getElementById("setup-client-phone").value.trim();
+  const email = document.getElementById("setup-client-email").value.trim();
+  const addr  = document.getElementById("setup-requestor-address").value.trim();
+  if (!name) { toast("Enter a name first"); return; }
+
+  const btn = document.getElementById("save-contact-btn");
+  const s   = document.getElementById("save-contact-status");
+  btn.disabled = true; s.textContent = "Saving…"; s.style.color = "var(--grey)";
+
+  const nameParts = name.split(/\s+/);
+  const body = {
+    names:           [{ givenName: nameParts[0], familyName: nameParts.slice(1).join(" ") }],
+    ...(phone ? { phoneNumbers:    [{ value: phone }] } : {}),
+    ...(email ? { emailAddresses:  [{ value: email }] } : {}),
+    ...(addr  ? { addresses:       [{ formattedValue: addr }] } : {}),
+  };
+
+  try {
+    let url, method;
+    if (_currentContact?.resourceName) {
+      url    = `https://people.googleapis.com/v1/${_currentContact.resourceName}:updateContact?updatePersonFields=names,phoneNumbers,emailAddresses,addresses`;
+      method = "PATCH";
+      if (_currentContact.etag) body.etag = _currentContact.etag;
+    } else {
+      url    = "https://people.googleapis.com/v1/people:createContact";
+      method = "POST";
+    }
+
+    const resp = await fetch(url, {
+      method,
+      headers: { Authorization: "Bearer " + state.accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    if (resp.ok) {
+      _currentContact = await resp.json();
+      s.textContent = method === "PATCH" ? "Contact updated ✓" : "Contact saved ✓";
+      s.style.color = "var(--green)";
+    } else {
+      console.error("Contacts API error", await resp.json());
+      s.textContent = "Save failed"; s.style.color = "var(--red)";
+    }
+  } catch(e) {
+    console.error("saveContact error", e);
+    s.textContent = "Save failed"; s.style.color = "var(--red)";
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => { s.textContent = ""; s.style.color = ""; }, 3000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════════════════
+async function init() {
+  // Close contact suggestions when tapping outside
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#setup-client-name") && !e.target.closest("#contact-suggestions")) {
+      document.getElementById("contact-suggestions")?.classList.remove("open");
+    }
+  });
+
+  // Check if returning from OAuth redirect
+  const handledCallback = await handleOAuthCallback();
+  if (handledCallback) {
+    // Restore inspector from session storage (already done in handleOAuthCallback)
+    if (!state.inspector) {
+      state.inspector = localStorage.getItem("inspector");
+    }
+    if (state.inspector) { checkAuthAndGo(); return; }
+  }
+
+  // Check saved inspector
+  const savedInspector = localStorage.getItem("inspector");
+  if (savedInspector) {
+    state.inspector = savedInspector;
+    checkAuthAndGo();
+  } else {
+    showScreen("screen-inspector");
+  }
+}
+
+init();
+</script>
+</body>
+</html>
