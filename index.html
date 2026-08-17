@@ -232,6 +232,7 @@ select.field-input{appearance:none;background-image:url("data:image/svg+xml,%3Cs
   <!-- Status banner -->
   <div class="card" style="margin:12px 16px 0;padding:14px 16px">
     <p id="sched-status-text" style="font-size:15px;font-weight:600;color:var(--grey)">Loading...</p>
+    <button id="btn-gcal-connect" class="btn" style="display:none;margin-top:10px;width:100%" onclick="startSchedOAuth()">Connect Google Calendar</button>
   </div>
 
   <!-- Preview list -->
@@ -477,7 +478,7 @@ const CONFIG = {
   API_KEY:     "70979c7cf17491b8ca596020af27cc5a0a61a1177d52bfd05f9f7358a5b8cd45",
 
   // ── Google OAuth ──
-  CLIENT_ID:    "1061499872937-bjd31skohfmmgaivd8cfi4o3a1vrsqd3.apps.googleusercontent.com",
+  CLIENT_ID:     "1061499872937-bjd31skohfmmgaivd8cfi4o3a1vrsqd3.apps.googleusercontent.com",
   REDIRECT_URI: (location.hostname === "localhost" || location.hostname === "127.0.0.1")
     ? "http://localhost:8080"
     : location.origin,
@@ -650,8 +651,8 @@ async function startOAuth() {
   const verifier  = randomBase64url(64);
   const challenge = await sha256base64url(verifier);
   state.codeVerifier = verifier;
-  sessionStorage.setItem("pkce_verifier",  verifier);
-  sessionStorage.setItem("pkce_inspector", state.inspector);
+  localStorage.setItem("pkce_verifier",  verifier);
+  localStorage.setItem("pkce_inspector", state.inspector);
 
   const params = new URLSearchParams({
     client_id:             CONFIG.CLIENT_ID,
@@ -678,8 +679,8 @@ async function handleOAuthCallback() {
 
   if (errParam) { toast("Calendar access denied — using manual entry"); skipAuth(); return true; }
 
-  const verifier = sessionStorage.getItem("pkce_verifier");
-  const savedInsp= sessionStorage.getItem("pkce_inspector");
+  const verifier = localStorage.getItem("pkce_verifier");
+  const savedInsp= localStorage.getItem("pkce_inspector");
   if (savedInsp) { state.inspector = savedInsp; localStorage.setItem("inspector", savedInsp); }
 
   try {
@@ -689,6 +690,7 @@ async function handleOAuthCallback() {
       body: new URLSearchParams({
         code,
         client_id:     CONFIG.CLIENT_ID,
+        client_secret: CONFIG.CLIENT_SECRET,
         redirect_uri:  CONFIG.REDIRECT_URI,
         grant_type:    "authorization_code",
         code_verifier: verifier,
@@ -698,10 +700,17 @@ async function handleOAuthCallback() {
     if (data.access_token) {
       const expiry = Date.now() + (data.expires_in || 3600)*1000;
       saveToken(data.access_token, expiry);
-      sessionStorage.removeItem("pkce_verifier");
-      sessionStorage.removeItem("pkce_inspector");
+      localStorage.removeItem("pkce_verifier");
+      localStorage.removeItem("pkce_inspector");
+    } else {
+      const msg = data.error_description || data.error || JSON.stringify(data);
+      toast("Auth error: " + msg, 8000);
+      console.error("Token exchange error:", data);
     }
-  } catch(e) { console.error("Token exchange failed", e); }
+  } catch(e) {
+    toast("Auth error: " + e.message, 8000);
+    console.error("Token exchange failed", e);
+  }
   return true;
 }
 
@@ -1268,7 +1277,7 @@ async function submitReport() {
 // ── Schedule inspector roster (mirrors backend) ───────────────────────────
 const SCHEDULE_INSPECTORS = [
   { name:"Mark",       phone:"+14106987246", role:"lead",   calId:"40e003336eece7c4d6de8b02111c88b01e99ca8cbb8ebe2661544c93a0908945@group.calendar.google.com" },
-  { name:"David King", phone:"+14437438489", role:"lead",   calId:"8652737b9bfe920e7a897f59c51ee59ec2398c7d520236d30c6093bff24891ad@group.calendar.google.com" },
+  { name:"David King", phone:"+16674659276", role:"lead",   calId:"8652737b9bfe920e7a897f59c51ee59ec2398c7d520236d30c6093bff24891ad@group.calendar.google.com" },
   { name:"Chakeema",   phone:"+12409687442", role:"lead",   calId:"af717a05d9eaa272901eec404de272c99979bfa603283338fbb0ebbc99a3fd9c@group.calendar.google.com" },
   { name:"Norm",       phone:"+14438142014", role:"lead",   calId:"05ccca724b30d5feb091af97d5db00b322749d805ea59a52ee8715f18ba57a97@group.calendar.google.com" },
   { name:"Bill",       phone:"+14103715613", role:"rental", calId:"21ab846f5423c7b8f8fb1080fd11e19cfcdf48e972d46a366a26ed741c15e849@group.calendar.google.com" },
@@ -1310,7 +1319,8 @@ async function _fetchCalEvents(calId, targetDate, token) {
   );
   if (!resp.ok) throw new Error(`Calendar fetch failed: ${resp.status}`);
   const data = await resp.json();
-  return data.items || [];
+  // Only count real inspections: must have a street number followed by a word (e.g. "221 Denison")
+  return (data.items || []).filter(ev => /\d+\s+[a-zA-Z]/.test(ev.summary || ''));
 }
 
 function _fmtEventTime(ev) {
@@ -1328,6 +1338,14 @@ function _buildSmsBody(insp, events, targetDate) {
 
 // Holds previewed payloads so Send can reuse them without re-fetching
 let _schedulePayload = null;
+
+function startSchedOAuth() {
+  // Store a flag so after OAuth we return to Send Schedules
+  localStorage.setItem("oauth_return", "schedules");
+  state.inspector = state.inspector || "admin";
+  localStorage.setItem("inspector", state.inspector);
+  startOAuth();
+}
 
 async function openSendSchedules() {
   showScreen("screen-schedules");
@@ -1347,12 +1365,16 @@ async function _buildSchedulePreview() {
   _schedulePayload = null;
 
   // Ensure we have a valid Google token
+  if (!state.accessToken) loadToken();
   let token = state.accessToken;
   if (!token || Date.now() > state.tokenExpiry - 60000) {
     statusText.style.color = "var(--amber)";
-    statusText.textContent = "Google Calendar not connected — please connect from the main screen first.";
+    statusText.textContent = "Google Calendar not connected.";
+    document.getElementById("btn-gcal-connect").style.display = "block";
+    sendBtn.disabled = true;
     return;
   }
+  document.getElementById("btn-gcal-connect").style.display = "none";
 
   // Check sent status
   let sentToday = false;
@@ -1591,11 +1613,26 @@ async function init() {
   // Check if returning from OAuth redirect
   const handledCallback = await handleOAuthCallback();
   if (handledCallback) {
-    // Restore inspector from session storage (already done in handleOAuthCallback)
     if (!state.inspector) {
       state.inspector = localStorage.getItem("inspector");
     }
+    const oauthReturn = localStorage.getItem("oauth_return");
+    localStorage.removeItem("oauth_return");
+    if (oauthReturn === "schedules" && state.accessToken) {
+      openSendSchedules(); return;
+    }
+    // Admin site: always go to schedules after OAuth
+    if (location.hostname === "leadprobe-admin.netlify.app") {
+      openSendSchedules(); return;
+    }
     if (state.inspector) { checkAuthAndGo(); return; }
+  }
+
+  // Admin site: skip inspector select, go straight to Send Schedules
+  if (location.hostname === "leadprobe-admin.netlify.app") {
+    loadToken();
+    openSendSchedules();
+    return;
   }
 
   // Check saved inspector
